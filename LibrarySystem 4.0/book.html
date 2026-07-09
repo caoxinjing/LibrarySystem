@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>校园智汇书窗 - 图书管理</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+</head>
+<body>
+    <nav class="navbar navbar-expand navbar-custom fixed-top">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="home.html">📖 校园智汇书窗</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav" id="navbar-menu">
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <div class="content-wrapper">
+        <h1 class="page-title" id="page-title">图书管理</h1>
+        
+        <div class="card card-custom">
+            <div class="card-header">
+                <div class="d-flex justify-content-between align-items-center" id="card-header-content">
+                    <h5>📖 图书列表</h5>
+                    <div>
+                        <button class="btn btn-custom me-2" onclick="openBookModal()">新增图书</button>
+                        <button class="btn btn-success-custom me-2" onclick="openImportModal()">批量导入</button>
+                        <button class="btn btn-danger-custom" id="batch-delete-btn" style="display:none;" onclick="batchDeleteBooks()">选择删除</button>
+                        <button class="btn btn-secondary me-2" id="cancel-batch-delete-btn" style="display:none;" onclick="toggleBookBatchDeleteMode()">取消</button>
+                    </div>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="row mb-3 g-3">
+                        <div class="col-md-2">
+                            <input type="text" class="form-control" id="searchKeyword" placeholder="图书编号/ISBN" onkeyup="searchBooks()">
+                        </div>
+                        <div class="col-md-2">
+                            <input type="text" class="form-control" id="searchName" placeholder="书名" onkeyup="searchBooks()">
+                        </div>
+                        <div class="col-md-2">
+                            <input type="text" class="form-control" id="searchAuthor" placeholder="作者" onkeyup="searchBooks()">
+                        </div>
+                        <div class="col-md-3">
+                            <select class="form-control" id="searchCategory" onchange="searchBooks()">
+                                <option value="">全部分类</option>
+                                <option value="计算机">计算机</option>
+                                <option value="文学">文学</option>
+                                <option value="经管">经管</option>
+                                <option value="艺术">艺术</option>
+                                <option value="历史">历史</option>
+                                <option value="哲学">哲学</option>
+                                <option value="教育">教育</option>
+                                <option value="法律">法律</option>
+                                <option value="科技">科技</option>
+                                <option value="外语">外语</option>
+                            </select>
+                        </div>
+                    </div>
+                <table class="table table-custom">
+                    <thead>
+                        <tr>
+                            <th id="select-all-header" style="display:none;"><input type="checkbox" id="select-all-books" onclick="toggleSelectAllBooks()"></th>
+                            <th>图书编号</th>
+                            <th>ISBN</th>
+                            <th>书名</th>
+                            <th>作者</th>
+                            <th>出版社</th>
+                            <th>分类</th>
+                            <th>馆藏位置</th>
+                            <th>库存</th>
+                            <th>状态</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="book-table">
+                    </tbody>
+                </table>
+                
+                <nav aria-label="分页导航" class="mt-4">
+                    <ul class="pagination justify-content-center" id="pagination">
+                    </ul>
+                </nav>
+                <div class="text-center text-muted mt-2" id="pagination-info"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade modal-custom" id="bookModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="modalTitle">新增图书</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="bookForm">
+                        <input type="hidden" id="bookId">
+                        <div class="form-group">
+                            <label for="bookName" class="form-label">书名</label>
+                            <input type="text" class="form-control" id="bookName" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="bookAuthor" class="form-label">作者</label>
+                            <input type="text" class="form-control" id="bookAuthor" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="bookPublisher" class="form-label">出版社</label>
+                            <input type="text" class="form-control" id="bookPublisher" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="bookCategory" class="form-label">分类</label>
+                            <select class="form-control" id="bookCategory" required>
+                                <option value="计算机">计算机</option>
+                                <option value="数学">数学</option>
+                                <option value="语言">语言</option>
+                                <option value="文学">文学</option>
+                                <option value="经济">经济</option>
+                                <option value="管理">管理</option>
+                                <option value="法律">法律</option>
+                                <option value="哲学">哲学</option>
+                                <option value="历史">历史</option>
+                                <option value="物理">物理</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="bookStock" class="form-label">库存</label>
+                            <input type="number" class="form-control" id="bookStock" min="0" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="bookStatus" class="form-label">状态</label>
+                            <select class="form-control" id="bookStatus">
+                                <option value="available">在馆</option>
+                                <option value="borrowed_out">已借阅完</option>
+                                <option value="lost">遗失</option>
+                                <option value="removed">下架</option>
+                            </select>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="button" class="btn btn-custom" onclick="saveBook()">保存</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade modal-custom" id="bookDetailModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">📖 图书详情</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <table class="table table-sm">
+                        <tr><td>图书编号：</td><td id="detail-id"></td></tr>
+                        <tr><td>ISBN：</td><td id="detail-isbn"></td></tr>
+                        <tr><td>书名：</td><td id="detail-name"></td></tr>
+                        <tr><td>作者：</td><td id="detail-author"></td></tr>
+                        <tr><td>出版社：</td><td id="detail-publisher"></td></tr>
+                        <tr><td>出版日期：</td><td id="detail-publishDate"></td></tr>
+                        <tr><td>分类：</td><td id="detail-category"></td></tr>
+                        <tr><td>馆藏位置：</td><td id="detail-location"></td></tr>
+                        <tr><td>库存：</td><td id="detail-stock"></td></tr>
+                        <tr><td>状态：</td><td id="detail-status"></td></tr>
+                    </table>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade modal-custom" id="importModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">📥 批量导入图书</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="alert alert-info">
+                        <strong>📋 导入说明：</strong>
+                        <ul>
+                            <li>支持 .xlsx、.xls、.csv 格式文件</li>
+                            <li>Excel表头需包含：ISBN、书名、作者、分类、库存、馆藏位置、出版社、出版日期</li>
+                            <li>图书编号由系统自动生成</li>
+                            <li>导入的数据会自动保存到系统中，刷新页面后不会丢失</li>
+                        </ul>
+                    </div>
+                    <div class="mb-4">
+                        <label class="form-label">选择文件</label>
+                        <input type="file" class="form-control" id="importFile" accept=".xlsx,.xls,.csv" onchange="handleBookImportFile(this)">
+                    </div>
+                    <div id="importPreview" class="mb-4" style="display: none;">
+                        <h6>📊 预览数据（前5条）：</h6>
+                        <table class="table table-sm table-bordered" id="previewTable">
+                        </table>
+                    </div>
+                    <div id="importResult" class="mb-4" style="display: none;">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="button" class="btn btn-success-custom" id="confirmImportBtn" disabled onclick="confirmBookImport()">确认导入</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="app.js"></script>
+    <script>
+        var currentBookId = null;
+        var bookModal = new bootstrap.Modal(document.getElementById('bookModal'));
+        var bookDetailModal = new bootstrap.Modal(document.getElementById('bookDetailModal'));
+        var importModal = new bootstrap.Modal(document.getElementById('importModal'));
+        var currentPage = 1;
+        var pageSize = 30;
+        var totalBooks = [];
+        var importData = [];
+
+        function initNav() {
+            var menu = document.getElementById('navbar-menu');
+            if (isAdmin()) {
+                menu.innerHTML = '<li class="nav-item"><a class="nav-link" href="home.html">首页</a></li>' +
+                    '<li class="nav-item"><a class="nav-link" href="student.html">学生管理</a></li>' +
+                    '<li class="nav-item active"><a class="nav-link" href="book.html">图书管理</a></li>' +
+                    '<li class="nav-item"><a class="nav-link" href="borrow-list.html">借阅记录</a></li>' +
+                    '<li class="nav-item"><a class="nav-link" href="qr-code.html">二维码管理</a></li>' +
+                    '<li class="nav-item"><a class="nav-link" href="javascript:void(0)" onclick="logout()">退出登录</a></li>';
+                document.getElementById('page-title').textContent = '图书管理';
+                document.getElementById('batch-delete-btn').style.display = 'inline-block';
+                document.getElementById('select-all-header').style.display = 'none';
+            } else if (isStudent()) {
+                menu.innerHTML = '<li class="nav-item"><a class="nav-link" href="student-home.html">首页</a></li>' +
+                    '<li class="nav-item active"><a class="nav-link" href="book.html">图书查询</a></li>' +
+                    '<li class="nav-item"><a class="nav-link" href="student-borrow.html">我的借阅</a></li>' +
+                    '<li class="nav-item"><a class="nav-link" href="student-borrow-add.html">借书登记</a></li>' +
+                    '<li class="nav-item"><a class="nav-link" href="student-reserve.html">图书预约</a></li>' +
+                    '<li class="nav-item"><a class="nav-link" href="student-feedback.html">意见反馈</a></li>' +
+                    '<li class="nav-item"><a class="nav-link" href="student-profile.html">个人中心</a></li>' +
+                    '<li class="nav-item"><a class="nav-link" href="javascript:void(0)" onclick="logout()">退出登录</a></li>';
+                document.getElementById('page-title').textContent = '图书查询';
+                document.getElementById('card-header-content').innerHTML = '<h5>📖 图书列表</h5>';
+                document.getElementById('select-all-header').style.display = 'none';
+                document.getElementById('batch-delete-btn').style.display = 'none';
+            }
+        }
+
+        function renderBooks(filteredBooks) {
+            var tbody = document.getElementById('book-table');
+            var isAdminUser = isAdmin();
+            tbody.innerHTML = filteredBooks.map(function(book) {
+                var stockClass = book.stock <= 1 ? 'text-danger font-weight-bold' : '';
+                
+                var statusText = '';
+                switch(book.status) {
+                    case 'available': statusText = '<span class="text-success">在馆</span>'; break;
+                    case 'borrowed_out': statusText = '<span class="text-warning">已借阅完</span>'; break;
+                    case 'lost': statusText = '<span class="text-danger">遗失</span>'; break;
+                    case 'removed': statusText = '<span class="text-muted">下架</span>'; break;
+                    default: statusText = book.status;
+                }
+                
+                var actions = isAdminUser 
+                    ? '<button class="btn btn-sm btn-custom me-1" onclick="editBook(\'' + book.id + '\')">编辑</button>' +
+                      '<button class="btn btn-sm btn-danger-custom" onclick="deleteBookConfirm(\'' + book.id + '\')">删除</button>'
+                    : '<button class="btn btn-sm btn-info-custom" onclick="showBookDetail(\'' + book.id + '\')">详情</button>';
+                
+                var checkboxDisplay = isAdminUser && isBookBatchDeleteMode ? 'table-cell' : 'none';
+                var checkbox = isAdminUser 
+                    ? '<td class="book-checkbox-cell" style="display:' + checkboxDisplay + ';"><input type="checkbox" class="book-checkbox" value="' + book.id + '"></td>' 
+                    : '';
+                
+                return '<tr>' +
+                    checkbox +
+                    '<td>' + book.id + '</td>' +
+                    '<td>' + (book.isbn || '-') + '</td>' +
+                    '<td>' + book.name + '</td>' +
+                    '<td>' + book.author + '</td>' +
+                    '<td>' + book.publisher + '</td>' +
+                    '<td>' + book.category + '</td>' +
+                    '<td>' + (book.location || '-') + '</td>' +
+                    '<td class="' + stockClass + '">' + book.stock + '</td>' +
+                    '<td>' + statusText + '</td>' +
+                    '<td>' + actions + '</td>' +
+                    '</tr>';
+            }).join('');
+        }
+
+        function renderPagination() {
+            var totalPages = Math.ceil(totalBooks.length / pageSize);
+            var pagination = document.getElementById('pagination');
+            var info = document.getElementById('pagination-info');
+            
+            info.textContent = '共 ' + totalBooks.length + ' 本图书，第 ' + currentPage + '/' + totalPages + ' 页';
+            
+            if (totalPages <= 1) {
+                pagination.innerHTML = '';
+                return;
+            }
+            
+            var html = '<li class="page-item' + (currentPage === 1 ? ' disabled' : '') + '"><a class="page-link" href="javascript:void(0)" onclick="goToPage(' + (currentPage - 1) + ')">上一页</a></li>';
+            
+            var startPage = Math.max(1, currentPage - 2);
+            var endPage = Math.min(totalPages, currentPage + 2);
+            
+            if (startPage > 1) {
+                html += '<li class="page-item"><a class="page-link" href="javascript:void(0)" onclick="goToPage(1)">1</a></li>';
+                if (startPage > 2) {
+                    html += '<li class="page-item disabled"><span class="page-link">...</span></li>';
+                }
+            }
+            
+            for (var i = startPage; i <= endPage; i++) {
+                html += '<li class="page-item' + (i === currentPage ? ' active' : '') + '"><a class="page-link" href="javascript:void(0)" onclick="goToPage(' + i + ')">' + i + '</a></li>';
+            }
+            
+            if (endPage < totalPages) {
+                if (endPage < totalPages - 1) {
+                    html += '<li class="page-item disabled"><span class="page-link">...</span></li>';
+                }
+                html += '<li class="page-item"><a class="page-link" href="javascript:void(0)" onclick="goToPage(' + totalPages + ')">' + totalPages + '</a></li>';
+            }
+            
+            html += '<li class="page-item' + (currentPage === totalPages ? ' disabled' : '') + '"><a class="page-link" href="javascript:void(0)" onclick="goToPage(' + (currentPage + 1) + ')">下一页</a></li>';
+            
+            pagination.innerHTML = html;
+        }
+
+        function goToPage(page) {
+            var totalPages = Math.ceil(totalBooks.length / pageSize);
+            if (page < 1 || page > totalPages) return;
+            currentPage = page;
+            renderBooksWithPagination();
+        }
+
+        function renderBooksWithPagination() {
+            var start = (currentPage - 1) * pageSize;
+            var end = start + pageSize;
+            var pageBooks = totalBooks.slice(start, end);
+            renderBooks(pageBooks);
+            renderPagination();
+        }
+
+        function searchBooks() {
+            var keyword = document.getElementById('searchKeyword').value.trim().toLowerCase();
+            var name = document.getElementById('searchName').value.trim().toLowerCase();
+            var author = document.getElementById('searchAuthor').value.trim().toLowerCase();
+            var category = document.getElementById('searchCategory').value;
+            
+            totalBooks = libraryData.books.filter(function(book) {
+                var matchKeyword = !keyword || 
+                    book.id.toLowerCase().includes(keyword) ||
+                    (book.isbn && book.isbn.toLowerCase().includes(keyword));
+                var matchName = !name || book.name.toLowerCase().includes(name);
+                var matchAuthor = !author || book.author.toLowerCase().includes(author);
+                var matchCategory = !category || book.category === category;
+                return matchKeyword && matchName && matchAuthor && matchCategory;
+            });
+            currentPage = 1;
+            renderBooksWithPagination();
+        }
+
+        function showBookDetail(id) {
+            var book = getBookById(id);
+            if (!book) return;
+            
+            document.getElementById('detail-id').textContent = book.id;
+            document.getElementById('detail-isbn').textContent = book.isbn || '-';
+            document.getElementById('detail-name').textContent = book.name;
+            document.getElementById('detail-author').textContent = book.author;
+            document.getElementById('detail-publisher').textContent = book.publisher;
+            document.getElementById('detail-publishDate').textContent = book.publishDate || '-';
+            document.getElementById('detail-category').textContent = book.category;
+            document.getElementById('detail-location').textContent = book.location || '-';
+            document.getElementById('detail-stock').textContent = book.stock;
+            
+            var statusText = '';
+            switch(book.status) {
+                case 'available': statusText = '<span class="text-success">在馆</span>'; break;
+                case 'borrowed_out': statusText = '<span class="text-warning">已借阅完</span>'; break;
+                case 'lost': statusText = '<span class="text-danger">遗失</span>'; break;
+                case 'removed': statusText = '<span class="text-muted">下架</span>'; break;
+                default: statusText = book.status;
+            }
+            document.getElementById('detail-status').innerHTML = statusText;
+            
+            bookDetailModal.show();
+        }
+
+        function openBookModal() {
+            currentBookId = null;
+            document.getElementById('modalTitle').textContent = '新增图书';
+            document.getElementById('bookForm').reset();
+            document.getElementById('bookId').value = '';
+            document.getElementById('bookStatus').value = 'available';
+            bookModal.show();
+        }
+
+        function editBook(id) {
+            var book = getBookById(id);
+            if (!book) return;
+            
+            currentBookId = id;
+            document.getElementById('modalTitle').textContent = '编辑图书';
+            document.getElementById('bookId').value = book.id;
+            document.getElementById('bookName').value = book.name;
+            document.getElementById('bookAuthor').value = book.author;
+            document.getElementById('bookPublisher').value = book.publisher;
+            document.getElementById('bookCategory').value = book.category;
+            document.getElementById('bookStock').value = book.stock;
+            document.getElementById('bookStatus').value = book.status || 'available';
+            bookModal.show();
+        }
+
+        function saveBook() {
+            var name = document.getElementById('bookName').value;
+            var author = document.getElementById('bookAuthor').value;
+            var publisher = document.getElementById('bookPublisher').value;
+            var category = document.getElementById('bookCategory').value;
+            var stock = parseInt(document.getElementById('bookStock').value);
+            var status = document.getElementById('bookStatus').value;
+
+            if (!name || !author || !publisher || !category || isNaN(stock)) {
+                showToast('请填写完整信息', 'danger');
+                return;
+            }
+
+            if (currentBookId) {
+                updateBook(currentBookId, { name, author, publisher, category, stock, status });
+                showToast('图书信息更新成功', 'success');
+            } else {
+                addBook({ name, author, publisher, category, stock, status });
+                showToast('图书添加成功', 'success');
+            }
+
+            bookModal.hide();
+            totalBooks = libraryData.books;
+            currentPage = 1;
+            renderBooksWithPagination();
+        }
+
+        function deleteBookConfirm(id) {
+            var book = getBookById(id);
+            if (!book) return;
+            
+            if (confirm('确定要删除图书 ' + book.name + ' 吗？')) {
+                deleteBook(id);
+                saveLibraryData();
+                showToast('图书删除成功', 'success');
+                totalBooks = libraryData.books;
+                currentPage = 1;
+                renderBooksWithPagination();
+            }
+        }
+
+        var isBookBatchDeleteMode = false;
+
+        function toggleSelectAllBooks() {
+            var selectAll = document.getElementById('select-all-books');
+            var checkboxes = document.querySelectorAll('.book-checkbox');
+            checkboxes.forEach(function(cb) {
+                cb.checked = selectAll.checked;
+            });
+        }
+
+        function toggleBookBatchDeleteMode() {
+            isBookBatchDeleteMode = !isBookBatchDeleteMode;
+            var btn = document.getElementById('batch-delete-btn');
+            var cancelBtn = document.getElementById('cancel-batch-delete-btn');
+            var header = document.getElementById('select-all-header');
+            var cells = document.querySelectorAll('.book-checkbox-cell');
+            
+            if (isBookBatchDeleteMode) {
+                btn.textContent = '确认删除';
+                btn.className = 'btn btn-danger-custom';
+                cancelBtn.style.display = 'inline-block';
+                header.style.display = 'table-cell';
+                cells.forEach(function(cell) {
+                    cell.style.display = 'table-cell';
+                });
+                showToast('已进入选择删除模式，请选择要删除的图书', 'info');
+            } else {
+                btn.textContent = '选择删除';
+                btn.className = 'btn btn-danger-custom';
+                cancelBtn.style.display = 'none';
+                header.style.display = 'none';
+                cells.forEach(function(cell) {
+                    cell.style.display = 'none';
+                });
+                document.getElementById('select-all-books').checked = false;
+            }
+        }
+
+        function batchDeleteBooks() {
+            if (!isBookBatchDeleteMode) {
+                toggleBookBatchDeleteMode();
+                return;
+            }
+            
+            var checked = document.querySelectorAll('.book-checkbox:checked');
+            if (checked.length === 0) {
+                showToast('请选择要删除的图书', 'warning');
+                return;
+            }
+            
+            if (confirm('确定要删除选中的 ' + checked.length + ' 本图书吗？')) {
+                var successCount = 0;
+                checked.forEach(function(cb) {
+                    deleteBook(cb.value);
+                    successCount++;
+                });
+                saveLibraryData();
+                toggleBookBatchDeleteMode();
+                totalBooks = libraryData.books;
+                currentPage = 1;
+                renderBooksWithPagination();
+                
+                var successModal = new bootstrap.Modal(document.getElementById('successModal'));
+                document.getElementById('success-message').textContent = '✅ 成功删除 ' + successCount + ' 本图书';
+                successModal.show();
+            }
+        }
+
+        function openImportModal() {
+            document.getElementById('importFile').value = '';
+            document.getElementById('importPreview').style.display = 'none';
+            document.getElementById('importResult').style.display = 'none';
+            document.getElementById('confirmImportBtn').disabled = true;
+            importData = [];
+            importModal.show();
+        }
+
+        function handleBookImportFile(input) {
+            var file = input.files[0];
+            if (!file) return;
+
+            var reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    var data = new Uint8Array(e.target.result);
+                    var workbook = XLSX.read(data, { type: 'array' });
+                    var sheetName = workbook.SheetNames[0];
+                    var worksheet = workbook.Sheets[sheetName];
+                    var jsonData = XLSX.utils.sheet_to_json(worksheet);
+                    
+                    if (jsonData.length === 0) {
+                        showImportResult('warning', '文件内容为空');
+                        return;
+                    }
+
+                    var validBooks = [];
+                    var errors = [];
+                    var existingIsbns = new Set(libraryData.books.map(function(b) { return b.isbn; }));
+
+                    for (var i = 0; i < jsonData.length; i++) {
+                        var row = jsonData[i];
+                        var rowNum = i + 2;
+                        
+                        var isbn = String(row['ISBN'] || row['isbn'] || row['Isbn'] || '').trim();
+                        var name = String(row['书名'] || row['name'] || row['Name'] || row['书名'] || '').trim();
+                        var author = String(row['作者'] || row['author'] || row['Author'] || '').trim();
+                        var category = String(row['分类'] || row['category'] || row['Category'] || row['类别'] || '').trim();
+                        var stock = parseInt(row['库存'] || row['stock'] || row['Stock'] || 0);
+                        var location = String(row['馆藏位置'] || row['location'] || row['Location'] || row['位置'] || '').trim();
+                        var publisher = String(row['出版社'] || row['publisher'] || row['Publisher'] || '').trim();
+                        var publishDate = String(row['出版日期'] || row['publishDate'] || row['PublishDate'] || row['日期'] || '').trim();
+
+                        if (!name) {
+                            errors.push('第' + rowNum + '行：书名不能为空');
+                            continue;
+                        }
+                        if (!author) {
+                            errors.push('第' + rowNum + '行：作者不能为空');
+                            continue;
+                        }
+                        if (!category) {
+                            errors.push('第' + rowNum + '行：分类不能为空');
+                            continue;
+                        }
+                        if (isNaN(stock) || stock < 0) {
+                            errors.push('第' + rowNum + '行：库存必须为非负整数');
+                            continue;
+                        }
+                        if (!publisher) {
+                            errors.push('第' + rowNum + '行：出版社不能为空');
+                            continue;
+                        }
+                        if (existingIsbns.has(isbn) && isbn) {
+                            var existingBook = libraryData.books.find(function(b) { return b.isbn === isbn; });
+                            if (existingBook) {
+                                var isChanged = existingBook.name !== name ||
+                                               existingBook.author !== author ||
+                                               existingBook.category !== category ||
+                                               existingBook.stock !== stock ||
+                                               existingBook.location !== location ||
+                                               existingBook.publisher !== publisher ||
+                                               existingBook.publishDate !== publishDate;
+                                
+                                if (isChanged) {
+                                    validBooks.push({
+                                        isbn: isbn,
+                                        name: name,
+                                        author: author,
+                                        category: category,
+                                        stock: stock,
+                                        location: location,
+                                        publisher: publisher,
+                                        publishDate: publishDate,
+                                        status: stock > 0 ? 'available' : 'borrowed_out',
+                                        isUpdate: true,
+                                        existingId: existingBook.id
+                                    });
+                                }
+                            }
+                            continue;
+                        }
+
+                        validBooks.push({
+                            isbn: isbn,
+                            name: name,
+                            author: author,
+                            category: category,
+                            stock: stock,
+                            location: location,
+                            publisher: publisher,
+                            publishDate: publishDate,
+                            status: stock > 0 ? 'available' : 'borrowed_out'
+                        });
+                    }
+
+                    importData = validBooks;
+                    renderPreview(validBooks);
+                    showImportResult('success', '解析完成，共 ' + validBooks.length + ' 条有效数据' + (errors.length > 0 ? '，' + errors.length + ' 条数据无效' : ''));
+                    
+                    if (errors.length > 0) {
+                        var errorHtml = '<div class="alert alert-danger mt-2"><h6>❌ 错误详情：</h6><ul>';
+                        errors.slice(0, 10).forEach(function(e) {
+                            errorHtml += '<li>' + e + '</li>';
+                        });
+                        if (errors.length > 10) {
+                            errorHtml += '<li>... 还有 ' + (errors.length - 10) + ' 条错误</li>';
+                        }
+                        errorHtml += '</ul></div>';
+                        document.getElementById('importResult').innerHTML += errorHtml;
+                    }
+
+                    document.getElementById('confirmImportBtn').disabled = validBooks.length === 0;
+
+                } catch (err) {
+                    showImportResult('danger', '文件解析失败：' + err.message);
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        function renderPreview(data) {
+            var preview = document.getElementById('importPreview');
+            var table = document.getElementById('previewTable');
+            
+            if (data.length === 0) {
+                preview.style.display = 'none';
+                return;
+            }
+
+            var previewData = data.slice(0, 5);
+            var headers = ['ISBN', '书名', '作者', '分类', '库存', '馆藏位置', '出版社', '出版日期'];
+            
+            var html = '<thead><tr>';
+            headers.forEach(function(h) {
+                html += '<th>' + h + '</th>';
+            });
+            html += '</tr></thead><tbody>';
+            
+            previewData.forEach(function(item) {
+                html += '<tr>' +
+                    '<td>' + (item.isbn || '-') + '</td>' +
+                    '<td>' + item.name + '</td>' +
+                    '<td>' + item.author + '</td>' +
+                    '<td>' + item.category + '</td>' +
+                    '<td>' + item.stock + '</td>' +
+                    '<td>' + (item.location || '-') + '</td>' +
+                    '<td>' + item.publisher + '</td>' +
+                    '<td>' + (item.publishDate || '-') + '</td>' +
+                    '</tr>';
+            });
+            html += '</tbody>';
+            
+            table.innerHTML = html;
+            preview.style.display = 'block';
+        }
+
+        function showImportResult(type, message) {
+            var result = document.getElementById('importResult');
+            var alertClass = type === 'success' ? 'alert-success' : (type === 'warning' ? 'alert-warning' : 'alert-danger');
+            result.innerHTML = '<div class="alert ' + alertClass + '">' + message + '</div>';
+            result.style.display = 'block';
+        }
+
+        function confirmBookImport() {
+            if (importData.length === 0) return;
+
+            var addedCount = 0;
+            var updatedCount = 0;
+            var startId = libraryData.books.length + 1;
+
+            for (var i = 0; i < importData.length; i++) {
+                var book = importData[i];
+                
+                if (book.isUpdate && book.existingId) {
+                    var index = libraryData.books.findIndex(function(b) { return b.id === book.existingId; });
+                    if (index !== -1) {
+                        libraryData.books[index] = {
+                            id: book.existingId,
+                            isbn: book.isbn,
+                            name: book.name,
+                            author: book.author,
+                            category: book.category,
+                            stock: book.stock,
+                            location: book.location,
+                            publisher: book.publisher,
+                            publishDate: book.publishDate,
+                            status: book.status
+                        };
+                        updatedCount++;
+                    }
+                } else {
+                    libraryData.books.push({
+                        id: 'B' + String(startId + addedCount).padStart(4, '0'),
+                        isbn: book.isbn,
+                        name: book.name,
+                        author: book.author,
+                        category: book.category,
+                        stock: book.stock,
+                        location: book.location,
+                        publisher: book.publisher,
+                        publishDate: book.publishDate,
+                        status: book.status
+                    });
+                    addedCount++;
+                }
+            }
+
+            saveLibraryData();
+            
+            var message = '';
+            if (addedCount > 0 && updatedCount > 0) {
+                message = '成功新增 ' + addedCount + ' 本图书，更新 ' + updatedCount + ' 本图书';
+            } else if (addedCount > 0) {
+                message = '成功导入 ' + addedCount + ' 本图书';
+            } else {
+                message = '成功更新 ' + updatedCount + ' 本图书';
+            }
+            showToast(message, 'success');
+            importModal.hide();
+            totalBooks = libraryData.books;
+            currentPage = 1;
+            renderBooksWithPagination();
+        }
+
+        loadUser();
+        loadLibraryData();
+        
+        if (!isAdmin() && !isStudent()) {
+            window.location.href = 'index.html';
+        } else {
+            initNav();
+            totalBooks = libraryData.books;
+            renderBooksWithPagination();
+        }
+    </script>
+
+    <div class="modal fade" id="successModal" tabindex="-1" aria-labelledby="successModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-sm modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title" id="successModalLabel">✅ 删除成功</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body text-center">
+                    <p id="success-message" class="fs-5"></p>
+                </div>
+                <div class="modal-footer justify-content-center">
+                    <button type="button" class="btn btn-primary" data-bs-dismiss="modal">确定</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

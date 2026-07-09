@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>校园智汇书窗 - 我的借阅</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <nav class="navbar navbar-expand navbar-custom fixed-top">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="student-home.html">📖 校园智汇书窗</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav">
+                    <li class="nav-item">
+                        <a class="nav-link" href="student-home.html">首页</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="book.html">图书查询</a>
+                    </li>
+                    <li class="nav-item active">
+                        <a class="nav-link" href="student-borrow.html">我的借阅</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="student-borrow-add.html">借书登记</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="student-reserve.html">图书预约</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="student-feedback.html">意见反馈</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="student-profile.html">个人中心</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="javascript:void(0)" onclick="logout()">退出登录</a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <div class="content-wrapper">
+        <h1 class="page-title">我的借阅记录</h1>
+        
+        <div class="card card-custom">
+            <div class="card-header">
+                <div class="d-flex justify-content-between align-items-center">
+                    <h5>📋 借阅记录</h5>
+                    <div class="d-flex gap-2">
+                        <button class="btn btn-sm btn-custom" onclick="filterRecords('all')">全部</button>
+                        <button class="btn btn-sm btn-warning" onclick="filterRecords('borrowed')">借阅中</button>
+                        <button class="btn btn-sm btn-success" onclick="filterRecords('returned')">已归还</button>
+                        <button class="btn btn-sm btn-danger" id="batch-return-btn" onclick="batchReturnBooks()" disabled>批量归还</button>
+                    </div>
+                </div>
+            </div>
+            <div class="card-body">
+                <table class="table table-custom">
+                    <thead>
+                        <tr>
+                            <th><input type="checkbox" id="select-all" onchange="toggleSelectAll()"></th>
+                            <th>借阅编号</th>
+                            <th>图书名称</th>
+                            <th>图书编号</th>
+                            <th>借阅日期</th>
+                            <th>到期日期</th>
+                            <th>状态</th>
+                            <th>归还日期</th>
+                            <th>续借次数</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="borrow-table">
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="overduePaymentModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">💰 逾期还款</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body text-center">
+                    <div class="mb-4">
+                            <p class="text-muted">请扫码支付逾期罚款</p>
+                            <div class="bg-white p-4 rounded-lg border border-gray-200 inline-block">
+                                <img src="https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=LibraryOverduePayment" 
+                                     alt="支付二维码" class="img-fluid" id="qr-code-img">
+                            </div>
+                        </div>
+                    <div class="bg-warning bg-opacity-10 rounded-lg p-4">
+                        <p class="text-lg font-bold text-warning">逾期罚款金额：¥<span id="fine-amount">0.00</span></p>
+                        <p class="text-sm text-muted mt-2">支付完成后请点击下方按钮确认</p>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
+                    <button type="button" class="btn btn-success-custom" onclick="confirmPayment()">确认支付</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="app.js"></script>
+    <script>
+        function renderRecords(filteredRecords) {
+            var records = filteredRecords || libraryData.borrowRecords.filter(function(r) { 
+                return r.studentId === currentUser.studentId; 
+            });
+            
+            var tbody = document.getElementById('borrow-table');
+            var today = new Date();
+            
+            tbody.innerHTML = records.length > 0 ? records.map(function(record) {
+                var dueDate = new Date(record.dueDate);
+                var isOverdue = today > dueDate && record.status === 'borrowed';
+                var overdueClass = isOverdue ? 'text-danger font-weight-bold' : '';
+                
+                var statusClass = record.status === 'borrowed' ? 'status-borrowed' : 'status-returned';
+                var statusText = record.status === 'borrowed' ? (isOverdue ? '<span class="text-danger">⚠️ 已逾期</span>' : '借阅中') : '已归还';
+                
+                var canRenew = record.status === 'borrowed' && record.renewCount < 1;
+                var renewBtn = canRenew 
+                    ? '<button class="btn btn-sm btn-success-custom" onclick="handleRenew(\'' + record.id + '\')">续借</button>'
+                    : (record.status === 'borrowed' ? '<span class="text-muted">已达续借上限</span>' : '<span class="text-muted">-</span>');
+                
+                var returnBtn = record.status === 'borrowed' 
+                    ? '<button class="btn btn-sm btn-danger-custom" onclick="handleReturn(\'' + record.id + '\')">归还</button>'
+                    : '<span class="text-muted">-</span>';
+                
+                var overduePayBtn = isOverdue
+                    ? '<button class="btn btn-sm btn-warning" onclick="showOverduePayment(\'' + record.id + '\')">逾期还款</button>'
+                    : '';
+                
+                var checkbox = record.status === 'borrowed' 
+                    ? '<input type="checkbox" class="record-checkbox" value="' + record.id + '">'
+                    : '<span></span>';
+                
+                var returnDate = record.returnDate || '-';
+                
+                return '<tr>' +
+                    '<td>' + checkbox + '</td>' +
+                    '<td>' + record.id + '</td>' +
+                    '<td>' + record.bookName + '</td>' +
+                    '<td>' + record.bookId + '</td>' +
+                    '<td>' + record.borrowDate + '</td>' +
+                    '<td class="' + overdueClass + '">' + record.dueDate + (isOverdue ? ' ⚠️' : '') + '</td>' +
+                    '<td>' + statusText + '</td>' +
+                    '<td>' + returnDate + '</td>' +
+                    '<td>' + record.renewCount + '/1</td>' +
+                    '<td>' + renewBtn + ' ' + returnBtn + ' ' + overduePayBtn + '</td>' +
+                    '</tr>';
+            }).join('') : '<tr><td colspan="10" class="text-center text-muted">暂无借阅记录</td></tr>';
+            
+            updateBatchButton();
+        }
+
+        function filterRecords(status) {
+            var myRecords = libraryData.borrowRecords.filter(function(r) { 
+                return r.studentId === currentUser.studentId; 
+            });
+            
+            if (status === 'all') {
+                renderRecords(myRecords);
+            } else if (status === 'returned') {
+                var threeMonthsAgo = new Date();
+                threeMonthsAgo.setMonth(threeMonthsAgo.getMonth() - 3);
+                
+                var filtered = myRecords.filter(function(r) { 
+                    if (r.status !== 'returned') return false;
+                    var returnDate = new Date(r.returnDate || r.dueDate);
+                    return returnDate >= threeMonthsAgo;
+                });
+                renderRecords(filtered);
+            } else {
+                var filtered = myRecords.filter(function(r) { return r.status === status; });
+                renderRecords(filtered);
+            }
+        }
+
+        function toggleSelectAll() {
+            var checkboxes = document.querySelectorAll('.record-checkbox');
+            checkboxes.forEach(function(cb) {
+                cb.checked = document.getElementById('select-all').checked;
+            });
+            updateBatchButton();
+        }
+
+        function updateBatchButton() {
+            var checked = document.querySelectorAll('.record-checkbox:checked');
+            document.getElementById('batch-return-btn').disabled = checked.length === 0;
+        }
+
+        document.addEventListener('change', function(e) {
+            if (e.target.classList.contains('record-checkbox')) {
+                updateBatchButton();
+            }
+        });
+
+        function batchReturnBooks() {
+            var checked = document.querySelectorAll('.record-checkbox:checked');
+            var ids = [];
+            checked.forEach(function(cb) {
+                ids.push(cb.value);
+            });
+            
+            if (ids.length === 0) {
+                showToast('请选择要归还的图书', 'warning');
+                return;
+            }
+            
+            if (confirm('确定要归还选中的 ' + ids.length + ' 本图书吗？')) {
+                var successCount = 0;
+                ids.forEach(function(id) {
+                    var result = returnBook(id);
+                    if (result.success) successCount++;
+                });
+                showToast('成功归还 ' + successCount + ' 本图书', 'success');
+                document.getElementById('select-all').checked = false;
+                renderRecords();
+            }
+        }
+
+        function handleRenew(id) {
+            var record = libraryData.borrowRecords.find(function(r) { return r.id === id; });
+            if (!record) return;
+            
+            var result = renewBorrowRecord(id);
+            if (result.success) {
+                showToast(result.message, 'success');
+                renderRecords();
+            } else {
+                showToast(result.message, 'danger');
+            }
+        }
+
+        function handleReturn(id) {
+            var record = libraryData.borrowRecords.find(function(r) { return r.id === id; });
+            if (!record) return;
+            
+            var result = returnBook(id);
+            if (result.success) {
+                var message = '还书成功';
+                if (result.fine > 0) {
+                    message += '，逾期罚款：¥' + result.fine.toFixed(2);
+                }
+                showToast(message, 'success');
+                renderRecords();
+            } else {
+                showToast(result.message, 'danger');
+            }
+        }
+
+        var currentPaymentRecordId = null;
+
+        function showOverduePayment(recordId) {
+            var record = libraryData.borrowRecords.find(function(r) { return r.id === recordId; });
+            if (!record) return;
+            
+            var today = new Date();
+            var dueDate = new Date(record.dueDate);
+            var daysOverdue = Math.ceil((today - dueDate) / (1000 * 60 * 60 * 24));
+            var fine = daysOverdue * 0.5;
+            if (fine < 0) fine = 0;
+            
+            record.fine = fine;
+            currentPaymentRecordId = recordId;
+            document.getElementById('fine-amount').textContent = fine.toFixed(2);
+            
+            var savedQR = localStorage.getItem('paymentQRCode');
+            var qrImg = document.getElementById('qr-code-img');
+            if (savedQR) {
+                qrImg.src = savedQR;
+            } else {
+                qrImg.src = 'https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=LibraryOverduePayment';
+            }
+            
+            var modal = new bootstrap.Modal(document.getElementById('overduePaymentModal'));
+            modal.show();
+        }
+
+        function confirmPayment() {
+            if (!currentPaymentRecordId) return;
+            
+            var record = libraryData.borrowRecords.find(function(r) { return r.id === currentPaymentRecordId; });
+            if (!record) return;
+            
+            record.fine = 0;
+            record.paid = true;
+            saveLibraryData();
+            
+            showToast('支付成功！逾期罚款已结清', 'success');
+            
+            var modal = bootstrap.Modal.getInstance(document.getElementById('overduePaymentModal'));
+            modal.hide();
+            
+            renderRecords();
+        }
+
+        if (!isStudent()) {
+            window.location.href = 'index.html';
+        } else {
+            renderRecords();
+        }
+    </script>
+</body>
+</html>

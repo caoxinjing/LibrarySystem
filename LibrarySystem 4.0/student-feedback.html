@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>校园智汇书窗 - 意见反馈</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <nav class="navbar navbar-expand navbar-custom fixed-top">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="student-home.html">📖 校园智汇书窗</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav">
+                    <li class="nav-item">
+                        <a class="nav-link" href="student-home.html">首页</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="book.html">图书查询</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="student-borrow.html">我的借阅</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="student-borrow-add.html">借书登记</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="student-reserve.html">图书预约</a>
+                    </li>
+                    <li class="nav-item active">
+                        <a class="nav-link" href="student-feedback.html">意见反馈</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="student-profile.html">个人中心</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="javascript:void(0)" onclick="logout()">退出登录</a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <div class="content-wrapper">
+        <h1 class="page-title">意见反馈</h1>
+        
+        <div class="card card-custom mb-4">
+            <div class="card-header">
+                <h5>📝 提交反馈</h5>
+            </div>
+            <div class="card-body">
+                <form id="feedbackForm">
+                    <div class="form-group mb-3">
+                        <label for="feedbackType" class="form-label">反馈类型</label>
+                        <select class="form-control" id="feedbackType">
+                            <option value="suggestion">建议</option>
+                            <option value="complaint">投诉</option>
+                            <option value="inquiry">咨询</option>
+                            <option value="other">其他</option>
+                        </select>
+                    </div>
+                    <div class="form-group mb-3">
+                        <label for="feedbackContent" class="form-label">反馈内容</label>
+                        <textarea class="form-control" id="feedbackContent" rows="5" placeholder="请输入您的意见或建议..." required></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-custom">提交反馈</button>
+                </form>
+            </div>
+        </div>
+
+        <div class="card card-custom">
+            <div class="card-header">
+                <h5>📋 我的反馈记录</h5>
+            </div>
+            <div class="card-body">
+                <table class="table table-custom">
+                    <thead>
+                        <tr>
+                            <th>反馈编号</th>
+                            <th>类型</th>
+                            <th>内容</th>
+                            <th>提交日期</th>
+                            <th>状态</th>
+                        </tr>
+                    </thead>
+                    <tbody id="feedback-table">
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="app.js"></script>
+    <script>
+        function init() {
+            if (!isStudent()) {
+                window.location.href = 'index.html';
+                return;
+            }
+            renderFeedbacks();
+        }
+
+        document.getElementById('feedbackForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            var type = document.getElementById('feedbackType').value;
+            var content = document.getElementById('feedbackContent').value.trim();
+            
+            if (!content) {
+                showToast('请输入反馈内容', 'warning');
+                return;
+            }
+            
+            var result = addFeedback(currentUser.studentId, content, type);
+            if (result.success) {
+                showToast('反馈提交成功', 'success');
+                document.getElementById('feedbackContent').value = '';
+                renderFeedbacks();
+            } else {
+                showToast(result.message, 'danger');
+            }
+        });
+
+        function renderFeedbacks() {
+            var myFeedbacks = libraryData.feedbacks.filter(function(f) {
+                return f.studentId === currentUser.studentId;
+            });
+            
+            var tbody = document.getElementById('feedback-table');
+            tbody.innerHTML = myFeedbacks.length > 0 ? myFeedbacks.map(function(feedback) {
+                var typeText = '';
+                switch(feedback.type) {
+                    case 'suggestion': typeText = '<span class="text-primary">建议</span>'; break;
+                    case 'complaint': typeText = '<span class="text-danger">投诉</span>'; break;
+                    case 'inquiry': typeText = '<span class="text-info">咨询</span>'; break;
+                    default: typeText = '其他';
+                }
+                
+                var statusClass = feedback.status === 'pending' ? 'status-borrowed' : 'status-returned';
+                var statusText = feedback.status === 'pending' ? '待处理' : '已回复';
+                
+                return '<tr>' +
+                    '<td>' + feedback.id + '</td>' +
+                    '<td>' + typeText + '</td>' +
+                    '<td>' + feedback.content.substring(0, 30) + (feedback.content.length > 30 ? '...' : '') + '</td>' +
+                    '<td>' + feedback.submitDate + '</td>' +
+                    '<td><span class="status-badge ' + statusClass + '">' + statusText + '</span></td>' +
+                    '</tr>';
+            }).join('') : '<tr><td colspan="5" class="text-center text-muted">暂无反馈记录</td></tr>';
+        }
+        
+        init();
+    </script>
+</body>
+</html>

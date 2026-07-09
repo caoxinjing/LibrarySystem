@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>校园智汇书窗 - 首页</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <nav class="navbar navbar-expand navbar-custom fixed-top">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="home.html">📖 校园智汇书窗</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav">
+                    <li class="nav-item active">
+                        <a class="nav-link" href="home.html">首页</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="student.html">学生管理</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="book.html">图书管理</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="borrow-list.html">借阅记录</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="qr-code.html">二维码管理</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="javascript:void(0)" onclick="logout()">退出登录</a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <div class="content-wrapper">
+        <h1 class="page-title">欢迎使用校园智汇书窗</h1>
+        
+        <div class="home-stats">
+            <div class="stat-card cursor-pointer" onclick="window.location.href='student.html'">
+                <div class="stat-icon">👨‍🎓</div>
+                <div class="stat-number" id="stat-students">0</div>
+                <div class="stat-label">学生总数</div>
+                <div class="stat-arrow">→</div>
+            </div>
+            <div class="stat-card cursor-pointer" onclick="window.location.href='book.html'">
+                <div class="stat-icon">📖</div>
+                <div class="stat-number" id="stat-books">0</div>
+                <div class="stat-label">图书总数</div>
+                <div class="stat-arrow">→</div>
+            </div>
+            <div class="stat-card cursor-pointer" onclick="window.location.href='borrow-list.html?status=borrowed'">
+                <div class="stat-icon">📋</div>
+                <div class="stat-number" id="stat-borrowed">0</div>
+                <div class="stat-label">借阅中</div>
+                <div class="stat-arrow">→</div>
+            </div>
+            <div class="stat-card cursor-pointer" onclick="window.location.href='borrow-list.html?status=overdue'">
+                <div class="stat-icon">⚠️</div>
+                <div class="stat-number" id="stat-overdue">0</div>
+                <div class="stat-label">逾期数量</div>
+                <div class="stat-arrow">→</div>
+            </div>
+        </div>
+
+        <div class="card card-custom">
+            <div class="card-header">
+                <h5>📋 最近借阅记录</h5>
+            </div>
+            <div class="card-body">
+                <table class="table table-custom">
+                    <thead>
+                        <tr>
+                            <th>借阅编号</th>
+                            <th>学生</th>
+                            <th>图书</th>
+                            <th>借阅日期</th>
+                            <th>到期日期</th>
+                            <th>状态</th>
+                        </tr>
+                    </thead>
+                    <tbody id="recent-borrows">
+                    </tbody>
+                </table>
+                <a href="borrow-list.html" class="btn btn-custom">查看全部借阅记录</a>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="app.js"></script>
+    <script>
+        function init() {
+            if (!isAdmin()) {
+                window.location.href = 'index.html';
+                return;
+            }
+            
+            var stats = getStats();
+            document.getElementById('stat-students').textContent = stats.totalStudents;
+            document.getElementById('stat-books').textContent = stats.totalBooks;
+            document.getElementById('stat-borrowed').textContent = stats.borrowedBooks;
+            document.getElementById('stat-overdue').textContent = getOverdueRecords().length;
+            
+            var recentRecords = libraryData.borrowRecords.slice(-5).reverse();
+            var tbody = document.getElementById('recent-borrows');
+            tbody.innerHTML = recentRecords.map(function(record) {
+                var statusClass = record.status === 'borrowed' ? 'status-borrowed' : 'status-returned';
+                var statusText = record.status === 'borrowed' ? '借阅中' : '已归还';
+                return '<tr>' +
+                    '<td>' + record.id + '</td>' +
+                    '<td>' + record.studentName + '</td>' +
+                    '<td>' + record.bookName + '</td>' +
+                    '<td>' + record.borrowDate + '</td>' +
+                    '<td>' + record.dueDate + '</td>' +
+                    '<td><span class="status-badge ' + statusClass + '">' + statusText + '</span></td>' +
+                    '</tr>';
+            }).join('');
+            
+        }
+        
+        init();
+    </script>
+</body>
+</html>

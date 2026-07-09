@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>校园智汇书窗 - 学生首页</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <nav class="navbar navbar-expand navbar-custom fixed-top">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="student-home.html">📖 校园智汇书窗</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav">
+                    <li class="nav-item active">
+                        <a class="nav-link" href="student-home.html">首页</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="book.html">图书查询</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="student-borrow.html">我的借阅</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="student-borrow-add.html">借书登记</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="student-reserve.html">图书预约</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="student-feedback.html">意见反馈</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="student-profile.html">个人中心</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="javascript:void(0)" onclick="logout()">退出登录</a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <div class="content-wrapper">
+        <h1 class="page-title">欢迎，<span id="welcome-name"></span></h1>
+        
+        <div class="home-stats">
+            <div class="stat-card cursor-pointer" onclick="window.location.href='book.html'">
+                <div class="stat-icon">📖</div>
+                <div class="stat-number" id="stat-books">0</div>
+                <div class="stat-label">图书总数</div>
+                <div class="stat-arrow">→</div>
+            </div>
+            <div class="stat-card cursor-pointer" onclick="window.location.href='student-borrow.html'">
+                <div class="stat-icon">📋</div>
+                <div class="stat-number" id="stat-my-borrowed">0</div>
+                <div class="stat-label">我借阅中</div>
+                <div class="stat-arrow">→</div>
+            </div>
+            <div class="stat-card cursor-pointer" onclick="window.location.href='student-borrow.html'">
+                <div class="stat-icon">✅</div>
+                <div class="stat-number" id="stat-my-returned">0</div>
+                <div class="stat-label">我已归还</div>
+                <div class="stat-arrow">→</div>
+            </div>
+            <div class="stat-card cursor-pointer" onclick="window.location.href='book.html'">
+                <div class="stat-icon">📚</div>
+                <div class="stat-number" id="stat-available">0</div>
+                <div class="stat-label">可借阅</div>
+                <div class="stat-arrow">→</div>
+            </div>
+        </div>
+
+        <div class="card card-custom mb-4">
+            <div class="card-header">
+                <h5>📊 借阅榜单</h5>
+            </div>
+            <div class="card-body">
+                <div class="ranking-carousel-container">
+                    <button class="ranking-prev" onclick="prevRanking()">&#10094;</button>
+                    <div class="ranking-track" id="ranking-track">
+                    </div>
+                    <button class="ranking-next" onclick="nextRanking()">&#10095;</button>
+                </div>
+                <div class="ranking-indicators">
+                    <span class="indicator active" onclick="goToRanking(0)"></span>
+                    <span class="indicator" onclick="goToRanking(1)"></span>
+                    <span class="indicator" onclick="goToRanking(2)"></span>
+                    <span class="indicator" onclick="goToRanking(3)"></span>
+                </div>
+            </div>
+        </div>
+
+        <div class="card card-custom">
+            <div class="card-header">
+                <h5>📋 我的借阅记录</h5>
+            </div>
+            <div class="card-body">
+                <table class="table table-custom">
+                    <thead>
+                        <tr>
+                            <th>借阅编号</th>
+                            <th>图书</th>
+                            <th>借阅日期</th>
+                            <th>到期日期</th>
+                            <th>状态</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="my-borrows">
+                    </tbody>
+                </table>
+                <a href="student-borrow.html" class="btn btn-custom">查看全部借阅记录</a>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="app.js"></script>
+    <script>
+        var currentRankingIndex = 0;
+        var rankings = [];
+        var rankingTimer = null;
+
+        function init() {
+            if (!isStudent()) {
+                window.location.href = 'index.html';
+                return;
+            }
+            
+            document.getElementById('welcome-name').textContent = currentUser.name;
+            
+            var stats = getStats();
+            document.getElementById('stat-books').textContent = stats.totalBooks;
+            
+            var myBorrowed = libraryData.borrowRecords.filter(function(r) { 
+                return r.studentId === currentUser.studentId && r.status === 'borrowed'; 
+            }).length;
+            document.getElementById('stat-my-borrowed').textContent = myBorrowed;
+            
+            var myReturned = libraryData.borrowRecords.filter(function(r) { 
+                return r.studentId === currentUser.studentId && r.status === 'returned'; 
+            }).length;
+            document.getElementById('stat-my-returned').textContent = myReturned;
+            
+            var availableBooks = libraryData.books.reduce(function(sum, b) { return sum + b.stock; }, 0);
+            document.getElementById('stat-available').textContent = availableBooks;
+            
+            var myRecords = libraryData.borrowRecords
+                .filter(function(r) { return r.studentId === currentUser.studentId; })
+                .slice(-5).reverse();
+                
+            var tbody = document.getElementById('my-borrows');
+            tbody.innerHTML = myRecords.length > 0 ? myRecords.map(function(record) {
+                var statusClass = record.status === 'borrowed' ? 'status-borrowed' : 'status-returned';
+                var statusText = record.status === 'borrowed' ? '借阅中' : '已归还';
+                var actions = record.status === 'borrowed' 
+                    ? '<button class="btn btn-sm btn-success-custom" onclick="handleRenew(\'' + record.id + '\')">续借</button>'
+                    : '<span class="text-muted">-</span>';
+                
+                return '<tr>' +
+                    '<td>' + record.id + '</td>' +
+                    '<td>' + record.bookName + '</td>' +
+                    '<td>' + record.borrowDate + '</td>' +
+                    '<td>' + record.dueDate + '</td>' +
+                    '<td><span class="status-badge ' + statusClass + '">' + statusText + '</span></td>' +
+                    '<td>' + actions + '</td>' +
+                    '</tr>';
+            }).join('') : '<tr><td colspan="6" class="text-center text-muted">暂无借阅记录</td></tr>';
+            
+            initRankings();
+        }
+
+        function initRankings() {
+            var today = new Date();
+            var year = today.getFullYear();
+            var month = today.getMonth() + 1;
+            
+            rankings = [
+                {
+                    title: '📖 图书借阅TOP10',
+                    subtitle: '按累计借阅次数排序',
+                    data: getBookBorrowRank(),
+                    type: 'book'
+                },
+                {
+                    title: '🏆 学生借阅达人榜',
+                    subtitle: '按累计借阅次数排序',
+                    data: getStudentBorrowRank(),
+                    type: 'student'
+                },
+                {
+                    title: '📚 学科借阅榜',
+                    subtitle: '按学科分类统计',
+                    data: getCategoryBorrowRank(),
+                    type: 'category'
+                },
+                {
+                    title: '📅 ' + year + '年' + month + '月借阅TOP10',
+                    subtitle: '月度借阅榜单',
+                    data: getMonthlyBorrowRank(year, month),
+                    type: 'monthly'
+                }
+            ];
+            
+            renderRankings();
+            startRankingTimer();
+            
+            var container = document.querySelector('.ranking-carousel-container');
+            container.addEventListener('mouseenter', stopRankingTimer);
+            container.addEventListener('mouseleave', startRankingTimer);
+        }
+
+        function startRankingTimer() {
+            if (rankingTimer) clearInterval(rankingTimer);
+            rankingTimer = setInterval(nextRanking, 5000);
+        }
+
+        function stopRankingTimer() {
+            if (rankingTimer) {
+                clearInterval(rankingTimer);
+                rankingTimer = null;
+            }
+        }
+
+        function renderRankings() {
+            var track = document.getElementById('ranking-track');
+            track.innerHTML = rankings.map(function(ranking, index) {
+                var isActive = index === currentRankingIndex;
+                var isPrev = index === (currentRankingIndex - 1 + rankings.length) % rankings.length;
+                var isNext = index === (currentRankingIndex + 1) % rankings.length;
+                
+                var classes = ['ranking-card'];
+                if (isActive) classes.push('active');
+                else if (isPrev) classes.push('prev');
+                else if (isNext) classes.push('next');
+                else classes.push('hidden');
+                
+                return '<div class="' + classes.join(' ') + '" data-index="' + index + '" onclick="goToRanking(' + index + ')">' +
+                    '<div class="ranking-header">' +
+                        '<h4>' + ranking.title + '</h4>' +
+                        '<p class="ranking-subtitle">' + ranking.subtitle + '</p>' +
+                    '</div>' +
+                    '<div class="ranking-list">' +
+                        renderRankingItems(ranking) +
+                    '</div>' +
+                '</div>';
+            }).join('');
+            
+            updateIndicators();
+        }
+
+        function renderRankingItems(ranking) {
+            if (ranking.data.length === 0) {
+                return '<div class="text-center text-muted py-4">暂无数据</div>';
+            }
+            
+            return ranking.data.map(function(item, index) {
+                var rankClass = '';
+                if (index === 0) rankClass = 'rank-gold';
+                else if (index === 1) rankClass = 'rank-silver';
+                else if (index === 2) rankClass = 'rank-bronze';
+                
+                if (ranking.type === 'student') {
+                    return '<div class="ranking-item">' +
+                        '<span class="rank ' + rankClass + '">' + item.rank + '</span>' +
+                        '<div class="ranking-info">' +
+                            '<div class="ranking-name">' + item.name + '</div>' +
+                            '<div class="ranking-meta">' + item.department + ' · ' + item.major + '</div>' +
+                        '</div>' +
+                        '<span class="ranking-count">' + item.count + '次</span>' +
+                    '</div>';
+                } else if (ranking.type === 'category') {
+                    return '<div class="ranking-item">' +
+                        '<span class="rank ' + rankClass + '">' + item.rank + '</span>' +
+                        '<div class="ranking-info">' +
+                            '<div class="ranking-name">' + item.category + '</div>' +
+                        '</div>' +
+                        '<span class="ranking-count">' + item.count + '次</span>' +
+                    '</div>';
+                } else {
+                    return '<div class="ranking-item">' +
+                        '<span class="rank ' + rankClass + '">' + item.rank + '</span>' +
+                        '<div class="ranking-info">' +
+                            '<div class="ranking-name">' + item.name + '</div>' +
+                            '<div class="ranking-meta">' + item.author + '</div>' +
+                        '</div>' +
+                        '<span class="ranking-count">' + item.count + '次</span>' +
+                    '</div>';
+                }
+            }).join('');
+        }
+
+        function nextRanking() {
+            currentRankingIndex = (currentRankingIndex + 1) % rankings.length;
+            renderRankings();
+        }
+
+        function prevRanking() {
+            currentRankingIndex = (currentRankingIndex - 1 + rankings.length) % rankings.length;
+            renderRankings();
+        }
+
+        function goToRanking(index) {
+            currentRankingIndex = index;
+            renderRankings();
+        }
+
+        function updateIndicators() {
+            var indicators = document.querySelectorAll('.indicator');
+            indicators.forEach(function(indicator, index) {
+                indicator.classList.toggle('active', index === currentRankingIndex);
+            });
+        }
+
+        function handleRenew(id) {
+            var record = libraryData.borrowRecords.find(function(r) { return r.id === id; });
+            if (!record) return;
+            
+            if (confirm('确定要续借 "' + record.bookName + '" 吗？续借将延长15天。')) {
+                if (renewBorrowRecord(id)) {
+                    showToast('续借成功！新到期日期：' + record.dueDate, 'success');
+                    init();
+                } else {
+                    showToast('续借失败', 'danger');
+                }
+            }
+        }
+        
+        init();
+    </script>
+</body>
+</html>

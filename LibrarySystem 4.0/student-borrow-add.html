@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>校园智汇书窗 - 借书登记</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <nav class="navbar navbar-expand navbar-custom fixed-top">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="student-home.html">📖 校园智汇书窗</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav">
+                    <li class="nav-item">
+                        <a class="nav-link" href="student-home.html">首页</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="book.html">图书查询</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="student-borrow.html">我的借阅</a>
+                    </li>
+                    <li class="nav-item active">
+                        <a class="nav-link" href="student-borrow-add.html">借书登记</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="student-reserve.html">图书预约</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="student-feedback.html">意见反馈</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="student-profile.html">个人中心</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="javascript:void(0)" onclick="logout()">退出登录</a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <div class="content-wrapper">
+        <h1 class="page-title">借书登记</h1>
+        
+        <div class="card card-custom">
+            <div class="card-header">
+                <h5>📋 借书信息</h5>
+            </div>
+            <div class="card-body">
+                <div class="row mb-4">
+                    <div class="col-md-6">
+                        <div class="alert alert-info">
+                            <strong>📖 当前借阅数量：</strong><span id="current-borrow-count">0</span> / 5本
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="alert alert-success">
+                            <strong>👤 借阅人：</strong><span id="borrower-name"></span>
+                        </div>
+                    </div>
+                </div>
+                
+                <form id="borrowForm">
+                    <div class="form-group mb-3">
+                        <label for="bookId" class="form-label">图书编号 / ISBN</label>
+                        <input type="text" class="form-control" id="bookId" placeholder="请输入图书编号（如 B0001）或 ISBN" required>
+                        <button type="button" class="btn btn-sm btn-secondary mt-2" onclick="searchBook()">查询图书</button>
+                    </div>
+                    
+                    <div id="book-info" class="mb-4" style="display: none;">
+                        <div class="card card-custom">
+                            <div class="card-body">
+                                <h5>📖 图书信息</h5>
+                                <table class="table table-sm">
+                                    <tr><td>书名：</td><td id="info-name"></td></tr>
+                                    <tr><td>作者：</td><td id="info-author"></td></tr>
+                                    <tr><td>出版社：</td><td id="info-publisher"></td></tr>
+                                    <tr><td>分类：</td><td id="info-category"></td></tr>
+                                    <tr><td>库存：</td><td id="info-stock"></td></tr>
+                                    <tr><td>状态：</td><td id="info-status"></td></tr>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <button type="submit" class="btn btn-custom">确认借书</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="app.js"></script>
+    <script>
+        var currentBook = null;
+
+        function init() {
+            if (!isStudent()) {
+                window.location.href = 'index.html';
+                return;
+            }
+            
+            var student = getStudentById(currentUser.studentId);
+            if (student) {
+                document.getElementById('borrower-name').textContent = student.name;
+            }
+            
+            var borrowCount = getStudentBorrowCount(currentUser.studentId);
+            document.getElementById('current-borrow-count').textContent = borrowCount;
+            
+            if (borrowCount >= 5) {
+                document.getElementById('borrowForm').querySelector('button[type="submit"]').disabled = true;
+                showToast('您已达到借书上限（5本），无法继续借书', 'warning');
+            }
+        }
+
+        function searchBook() {
+            var searchText = document.getElementById('bookId').value.trim();
+            if (!searchText) {
+                showToast('请输入图书编号或ISBN', 'warning');
+                return;
+            }
+            
+            var book = getBookById(searchText);
+            if (!book) {
+                book = libraryData.books.find(function(b) { return b.isbn === searchText; });
+            }
+            
+            if (!book) {
+                showToast('未找到该图书', 'danger');
+                document.getElementById('book-info').style.display = 'none';
+                currentBook = null;
+                return;
+            }
+            
+            currentBook = book;
+            document.getElementById('info-name').textContent = book.name;
+            document.getElementById('info-author').textContent = book.author;
+            document.getElementById('info-publisher').textContent = book.publisher;
+            document.getElementById('info-category').textContent = book.category;
+            document.getElementById('info-stock').textContent = book.stock;
+            
+            var statusText = '';
+            switch(book.status) {
+                case 'available': statusText = '<span class="text-success">在馆</span>'; break;
+                case 'borrowed_out': statusText = '<span class="text-warning">已借阅完</span>'; break;
+                case 'lost': statusText = '<span class="text-danger">遗失</span>'; break;
+                case 'removed': statusText = '<span class="text-muted">下架</span>'; break;
+                default: statusText = book.status;
+            }
+            document.getElementById('info-status').innerHTML = statusText;
+            
+            document.getElementById('book-info').style.display = 'block';
+            
+            if (hasBorrowedBook(currentUser.studentId, bookId)) {
+                showToast('您已经借阅了这本图书，无法重复借阅', 'warning');
+                document.getElementById('borrowForm').querySelector('button[type="submit"]').disabled = true;
+            } else if (book.stock <= 0 || book.status !== 'available') {
+                showToast('该图书暂时无法借阅', 'warning');
+                document.getElementById('borrowForm').querySelector('button[type="submit"]').disabled = true;
+            } else {
+                document.getElementById('borrowForm').querySelector('button[type="submit"]').disabled = false;
+            }
+        }
+
+        document.getElementById('borrowForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            if (!currentBook) {
+                showToast('请先查询图书', 'warning');
+                return;
+            }
+            
+            var result = addBorrowRecord(currentUser.studentId, currentBook.id, false);
+            if (result.success) {
+                showToast('借书成功！借阅编号：' + result.record.id, 'success');
+                document.getElementById('bookId').value = '';
+                document.getElementById('book-info').style.display = 'none';
+                currentBook = null;
+                init();
+            } else {
+                showToast(result.message, 'danger');
+            }
+        });
+        
+        init();
+    </script>
+</body>
+</html>

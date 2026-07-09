@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>校园智汇书窗 - 个人中心</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <nav class="navbar navbar-expand navbar-custom fixed-top">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="student-home.html">📖 校园智汇书窗</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav">
+                    <li class="nav-item">
+                        <a class="nav-link" href="student-home.html">首页</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="book.html">图书查询</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="student-borrow.html">我的借阅</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="student-borrow-add.html">借书登记</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="student-reserve.html">图书预约</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="student-feedback.html">意见反馈</a>
+                    </li>
+                    <li class="nav-item active">
+                        <a class="nav-link" href="student-profile.html">个人中心</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="javascript:void(0)" onclick="logout()">退出登录</a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <div class="content-wrapper">
+        <h1 class="page-title">个人中心</h1>
+        
+        <div class="card card-custom mb-4">
+            <div class="card-header">
+                <h5>👤 个人信息</h5>
+            </div>
+            <div class="card-body">
+                <table class="table table-sm">
+                    <tr><td>学号：</td><td id="info-id"></td></tr>
+                    <tr><td>姓名：</td><td id="info-name"></td></tr>
+                    <tr><td>性别：</td><td id="info-gender"></td></tr>
+                    <tr><td>学院：</td><td id="info-department"></td></tr>
+                    <tr><td>专业：</td><td id="info-major"></td></tr>
+                    <tr><td>年级：</td><td id="info-grade"></td></tr>
+                    <tr><td>班级：</td><td id="info-classNum"></td></tr>
+                    <tr><td>电话：</td><td id="info-phone"></td></tr>
+                    <tr><td>入学年份：</td><td id="info-enrollYear"></td></tr>
+                </table>
+            </div>
+        </div>
+
+        <div class="card card-custom">
+            <div class="card-header">
+                <h5>🔐 修改密码</h5>
+            </div>
+            <div class="card-body">
+                <form id="passwordForm">
+                    <div class="form-group mb-3">
+                        <label for="oldPassword" class="form-label">原密码</label>
+                        <input type="password" class="form-control" id="oldPassword" placeholder="请输入原密码" required>
+                    </div>
+                    <div class="form-group mb-3">
+                        <label for="newPassword" class="form-label">新密码</label>
+                        <input type="password" class="form-control" id="newPassword" placeholder="请输入新密码" required>
+                    </div>
+                    <div class="form-group mb-3">
+                        <label for="confirmPassword" class="form-label">确认新密码</label>
+                        <input type="password" class="form-control" id="confirmPassword" placeholder="请再次输入新密码" required>
+                    </div>
+                    <button type="submit" class="btn btn-custom">修改密码</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="app.js"></script>
+    <script>
+        function init() {
+            if (!isStudent()) {
+                window.location.href = 'index.html';
+                return;
+            }
+            
+            var student = getStudentById(currentUser.studentId);
+            if (student) {
+                document.getElementById('info-id').textContent = student.id;
+                document.getElementById('info-name').textContent = student.name;
+                document.getElementById('info-gender').textContent = student.gender;
+                document.getElementById('info-department').textContent = student.department;
+                document.getElementById('info-major').textContent = student.major || '-';
+                document.getElementById('info-grade').textContent = student.grade;
+                document.getElementById('info-classNum').textContent = (student.classNum || '-') + '班';
+                document.getElementById('info-phone').textContent = student.phone;
+                document.getElementById('info-enrollYear').textContent = student.enrollYear;
+            }
+        }
+
+        document.getElementById('passwordForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            var oldPassword = document.getElementById('oldPassword').value;
+            var newPassword = document.getElementById('newPassword').value;
+            var confirmPassword = document.getElementById('confirmPassword').value;
+            
+            if (newPassword !== confirmPassword) {
+                showToast('两次输入的新密码不一致', 'warning');
+                return;
+            }
+            
+            if (newPassword.length < 6) {
+                showToast('新密码长度不能少于6位', 'warning');
+                return;
+            }
+            
+            var student = getStudentById(currentUser.studentId);
+            if (student.password !== oldPassword) {
+                showToast('原密码错误', 'danger');
+                return;
+            }
+            
+            var result = updateStudentPassword(currentUser.studentId, newPassword);
+            if (result.success) {
+                showToast('密码修改成功', 'success');
+                document.getElementById('oldPassword').value = '';
+                document.getElementById('newPassword').value = '';
+                document.getElementById('confirmPassword').value = '';
+            } else {
+                showToast(result.message, 'danger');
+            }
+        });
+        
+        init();
+    </script>
+</body>
+</html>

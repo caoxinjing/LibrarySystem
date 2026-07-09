@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>校园智汇书窗 - 学生管理</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+</head>
+<body>
+    <nav class="navbar navbar-expand navbar-custom fixed-top">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="home.html">📖 校园智汇书窗</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav" id="navbar-menu">
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <div class="content-wrapper">
+        <h1 class="page-title">学生管理</h1>
+        
+        <div class="card card-custom">
+            <div class="card-header">
+                <div class="d-flex justify-content-between align-items-center">
+                    <h5>👨‍🎓 学生列表</h5>
+                    <div>
+                        <button class="btn btn-custom me-2" onclick="openStudentModal()">新增学生</button>
+                        <button class="btn btn-success-custom me-2" onclick="openImportModal()">批量导入</button>
+                        <button class="btn btn-danger-custom" id="batch-delete-btn" onclick="batchDeleteStudents()">选择删除</button>
+                        <button class="btn btn-secondary me-2" id="cancel-batch-delete-btn" style="display:none;" onclick="toggleBatchDeleteMode()">取消</button>
+                    </div>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <input type="text" class="form-control" id="studentSearch" placeholder="搜索学号或姓名..." onkeyup="filterStudents()">
+                </div>
+                <table class="table table-custom">
+                    <thead>
+                        <tr>
+                            <th id="student-checkbox-header" style="display:none;"><input type="checkbox" id="select-all-students" onclick="toggleSelectAllStudents()"></th>
+                            <th>学号</th>
+                            <th>姓名</th>
+                            <th>性别</th>
+                            <th>院系</th>
+                            <th>专业</th>
+                            <th>年级</th>
+                            <th>班级</th>
+                            <th>电话</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="student-table">
+                    </tbody>
+                </table>
+                <div id="student-pagination" class="d-flex justify-content-center mt-3">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade modal-custom" id="studentModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="modalTitle">新增学生</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="studentForm">
+                        <input type="hidden" id="studentId">
+                        <div class="form-group">
+                            <label for="studentName" class="form-label">姓名</label>
+                            <input type="text" class="form-control" id="studentName" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="studentGender" class="form-label">性别</label>
+                            <select class="form-control" id="studentGender" required>
+                                <option value="男">男</option>
+                                <option value="女">女</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="studentDepartment" class="form-label">院系</label>
+                            <input type="text" class="form-control" id="studentDepartment" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="studentMajor" class="form-label">专业</label>
+                            <input type="text" class="form-control" id="studentMajor" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="studentGrade" class="form-label">年级</label>
+                            <input type="text" class="form-control" id="studentGrade" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="studentIdInput" class="form-label">学号</label>
+                            <input type="text" class="form-control" id="studentIdInput" placeholder="如：2406000536">
+                            <small class="form-text text-muted">学号格式：入学年份(2位)+学院代码(2位)+专业代码(2位)+班级(2位)+序号(2位)</small>
+                        </div>
+                        <div class="form-group">
+                            <label for="studentPhone" class="form-label">电话</label>
+                            <input type="tel" class="form-control" id="studentPhone" required>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="button" class="btn btn-custom" onclick="saveStudent()">保存</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade modal-custom" id="importModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">📥 批量导入学生</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="alert alert-info">
+                        <strong>📋 导入说明：</strong>
+                        <ul>
+                            <li>支持 .xlsx、.xls、.csv 格式文件</li>
+                            <li>Excel表头需包含：学号、姓名、性别、院系、专业、年级、班级、电话</li>
+                            <li>学号格式：入学年份(2位)+学院代码(2位)+专业代码(2位)+班级(2位)+序号(2位)，共10位</li>
+                            <li>示例：2406000536 = 2024年入学 + 计算机学院(06) + 计算机类(00) + 5班 + 第36位</li>
+                            <li>初始密码为123456</li>
+                            <li>导入的数据会自动保存到系统中，刷新页面后不会丢失</li>
+                        </ul>
+                    </div>
+                    <div class="mb-4">
+                        <label class="form-label">选择文件</label>
+                        <input type="file" class="form-control" id="importFile" accept=".xlsx,.xls,.csv" onchange="handleStudentImportFile(this)">
+                    </div>
+                    <div id="importPreview" class="mb-4" style="display: none;">
+                        <h6>📊 预览数据（前5条）：</h6>
+                        <table class="table table-sm table-bordered" id="previewTable">
+                        </table>
+                    </div>
+                    <div id="importResult" class="mb-4" style="display: none;">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="button" class="btn btn-success-custom" id="confirmImportBtn" disabled onclick="confirmStudentImport()">确认导入</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="app.js"></script>
+    <script>
+        var currentStudentId = null;
+        var studentModal = new bootstrap.Modal(document.getElementById('studentModal'));
+        var importModal = new bootstrap.Modal(document.getElementById('importModal'));
+        var importData = [];
+        var totalStudents = [];
+        var currentStudentPage = 1;
+        var studentPageSize = 20;
+        var isBatchDeleteMode = false;
+
+        function renderStudents(filterText) {
+            var tbody = document.getElementById('student-table');
+            
+            if (filterText) {
+                var lowerFilter = filterText.toLowerCase();
+                totalStudents = libraryData.students.filter(function(s) {
+                    return s.id.indexOf(filterText) !== -1 || s.name.toLowerCase().indexOf(lowerFilter) !== -1;
+                });
+            } else {
+                totalStudents = libraryData.students;
+            }
+            
+            currentStudentPage = 1;
+            renderStudentsWithPagination();
+        }
+
+        function renderStudentsWithPagination() {
+            var tbody = document.getElementById('student-table');
+            var start = (currentStudentPage - 1) * studentPageSize;
+            var end = start + studentPageSize;
+            var pageStudents = totalStudents.slice(start, end);
+            
+            var checkboxDisplay = isBatchDeleteMode ? 'table-cell' : 'none';
+            tbody.innerHTML = pageStudents.map(function(student) {
+                return '<tr>' +
+                    '<td class="student-checkbox-cell" style="display:' + checkboxDisplay + ';"><input type="checkbox" class="student-checkbox" value="' + student.id + '"></td>' +
+                    '<td>' + student.id + '</td>' +
+                    '<td>' + student.name + '</td>' +
+                    '<td>' + student.gender + '</td>' +
+                    '<td>' + student.department + '</td>' +
+                    '<td>' + (student.major || '-') + '</td>' +
+                    '<td>' + student.grade + '</td>' +
+                    '<td>' + (student.classNum || '-') + '班</td>' +
+                    '<td>' + student.phone + '</td>' +
+                    '<td>' +
+                    '<button class="btn btn-sm btn-custom me-1" onclick="editStudent(\'' + student.id + '\')">编辑</button>' +
+                    '<button class="btn btn-sm btn-warning me-1" onclick="resetStudentPasswordConfirm(\'' + student.id + '\')">重置密码</button>' +
+                    '<button class="btn btn-sm btn-danger-custom" onclick="deleteStudentConfirm(\'' + student.id + '\')">删除</button>' +
+                    '</td>' +
+                    '</tr>';
+            }).join('');
+            
+            renderStudentPagination();
+        }
+
+        function renderStudentPagination() {
+            var pagination = document.getElementById('student-pagination');
+            var totalPages = Math.ceil(totalStudents.length / studentPageSize);
+            
+            if (totalPages <= 1) {
+                pagination.innerHTML = '';
+                return;
+            }
+            
+            var html = '<nav aria-label="学生列表分页" class="mt-4"><ul class="pagination justify-content-center">';
+            
+            html += '<li class="page-item' + (currentStudentPage === 1 ? ' disabled' : '') + '"><a class="page-link" href="javascript:void(0)" onclick="goToStudentPage(' + (currentStudentPage - 1) + ')">上一页</a></li>';
+            
+            var startPage = Math.max(1, currentStudentPage - 2);
+            var endPage = Math.min(totalPages, currentStudentPage + 2);
+            
+            if (startPage > 1) {
+                html += '<li class="page-item"><a class="page-link" href="javascript:void(0)" onclick="goToStudentPage(1)">1</a></li>';
+                if (startPage > 2) {
+                    html += '<li class="page-item disabled"><span class="page-link">...</span></li>';
+                }
+            }
+            
+            for (var i = startPage; i <= endPage; i++) {
+                if (i === currentStudentPage) {
+                    html += '<li class="page-item active"><a class="page-link" href="javascript:void(0)" onclick="goToStudentPage(' + i + ')">' + i + '</a></li>';
+                } else {
+                    html += '<li class="page-item"><a class="page-link" href="javascript:void(0)" onclick="goToStudentPage(' + i + ')">' + i + '</a></li>';
+                }
+            }
+            
+            if (endPage < totalPages) {
+                if (endPage < totalPages - 1) {
+                    html += '<li class="page-item disabled"><span class="page-link">...</span></li>';
+                }
+                html += '<li class="page-item"><a class="page-link" href="javascript:void(0)" onclick="goToStudentPage(' + totalPages + ')">' + totalPages + '</a></li>';
+            }
+            
+            html += '<li class="page-item' + (currentStudentPage === totalPages ? ' disabled' : '') + '"><a class="page-link" href="javascript:void(0)" onclick="goToStudentPage(' + (currentStudentPage + 1) + ')">下一页</a></li>';
+            
+            html += '</ul></nav><div class="text-center text-muted mt-2">共 ' + totalStudents.length + ' 名学生，第 ' + currentStudentPage + '/' + totalPages + ' 页</div>';
+            pagination.innerHTML = html;
+        }
+
+        function goToStudentPage(page) {
+            if (page < 1 || page > Math.ceil(totalStudents.length / studentPageSize)) return;
+            currentStudentPage = page;
+            renderStudentsWithPagination();
+        }
+
+        function filterStudents() {
+            var searchText = document.getElementById('studentSearch').value.trim();
+            renderStudents(searchText);
+        }
+
+        function openStudentModal() {
+            currentStudentId = null;
+            document.getElementById('modalTitle').textContent = '新增学生';
+            document.getElementById('studentForm').reset();
+            document.getElementById('studentId').value = '';
+            studentModal.show();
+        }
+
+        function editStudent(id) {
+            var student = getStudentById(id);
+            if (!student) return;
+            
+            currentStudentId = id;
+            document.getElementById('modalTitle').textContent = '编辑学生';
+            document.getElementById('studentId').value = student.id;
+            document.getElementById('studentName').value = student.name;
+            document.getElementById('studentGender').value = student.gender;
+            document.getElementById('studentDepartment').value = student.department;
+            document.getElementById('studentMajor').value = student.major || '';
+            document.getElementById('studentGrade').value = student.grade;
+            document.getElementById('studentIdInput').value = student.id;
+            document.getElementById('studentPhone').value = student.phone;
+            studentModal.show();
+        }
+
+        function saveStudent() {
+            var name = document.getElementById('studentName').value;
+            var gender = document.getElementById('studentGender').value;
+            var department = document.getElementById('studentDepartment').value;
+            var major = document.getElementById('studentMajor').value;
+            var grade = document.getElementById('studentGrade').value;
+            var studentId = document.getElementById('studentIdInput').value.trim();
+            var phone = document.getElementById('studentPhone').value;
+
+            if (!name || !gender || !department || !major || !grade || !phone) {
+                showToast('请填写完整信息', 'danger');
+                return;
+            }
+
+            var classNum = 1;
+            if (studentId && studentId.length >= 8) {
+                classNum = parseInt(studentId.substring(6, 8));
+                if (isNaN(classNum)) classNum = 1;
+            }
+
+            var studentData = { name, gender, department, major, grade, classNum, phone };
+            if (studentId) {
+                studentData.id = studentId;
+            }
+
+            if (currentStudentId) {
+                updateStudent(currentStudentId, studentData);
+                saveLibraryData();
+                showToast('学生信息更新成功', 'success');
+            } else {
+                addStudent(studentData);
+                saveLibraryData();
+                showToast('学生添加成功', 'success');
+            }
+
+            studentModal.hide();
+            renderStudents();
+        }
+
+        function deleteStudentConfirm(id) {
+            var student = getStudentById(id);
+            if (!student) return;
+            
+            if (confirm('确定要删除学生 ' + student.name + ' 吗？')) {
+                deleteStudent(id);
+                saveLibraryData();
+                showToast('学生删除成功', 'success');
+                renderStudents();
+            }
+        }
+
+        function toggleSelectAllStudents() {
+            var selectAll = document.getElementById('select-all-students');
+            var checkboxes = document.querySelectorAll('.student-checkbox');
+            checkboxes.forEach(function(cb) {
+                cb.checked = selectAll.checked;
+            });
+        }
+
+        function toggleBatchDeleteMode() {
+            isBatchDeleteMode = !isBatchDeleteMode;
+            var btn = document.getElementById('batch-delete-btn');
+            var cancelBtn = document.getElementById('cancel-batch-delete-btn');
+            var header = document.getElementById('student-checkbox-header');
+            var cells = document.querySelectorAll('.student-checkbox-cell');
+            
+            if (isBatchDeleteMode) {
+                btn.textContent = '确认删除';
+                btn.className = 'btn btn-danger-custom';
+                cancelBtn.style.display = 'inline-block';
+                header.style.display = 'table-cell';
+                cells.forEach(function(cell) {
+                    cell.style.display = 'table-cell';
+                });
+                showToast('已进入选择删除模式，请选择要删除的学生', 'info');
+            } else {
+                btn.textContent = '选择删除';
+                btn.className = 'btn btn-danger-custom';
+                cancelBtn.style.display = 'none';
+                header.style.display = 'none';
+                cells.forEach(function(cell) {
+                    cell.style.display = 'none';
+                });
+                document.getElementById('select-all-students').checked = false;
+            }
+        }
+
+        function batchDeleteStudents() {
+            if (!isBatchDeleteMode) {
+                toggleBatchDeleteMode();
+                return;
+            }
+            
+            var checked = document.querySelectorAll('.student-checkbox:checked');
+            if (checked.length === 0) {
+                showToast('请选择要删除的学生', 'warning');
+                return;
+            }
+            
+            if (confirm('确定要删除选中的 ' + checked.length + ' 名学生吗？')) {
+                var successCount = 0;
+                checked.forEach(function(cb) {
+                    deleteStudent(cb.value);
+                    successCount++;
+                });
+                saveLibraryData();
+                toggleBatchDeleteMode();
+                renderStudents();
+                
+                var successModal = new bootstrap.Modal(document.getElementById('successModal'));
+                document.getElementById('success-message').textContent = '✅ 成功删除 ' + successCount + ' 名学生';
+                successModal.show();
+            }
+        }
+
+        function resetStudentPasswordConfirm(id) {
+            var student = getStudentById(id);
+            if (!student) return;
+            
+            if (confirm('确定要重置学生 ' + student.name + '(' + student.id + ') 的密码吗？\n\n重置后密码将变为初始密码：123456')) {
+                var result = resetStudentPassword(id);
+                if (result.success) {
+                    saveLibraryData();
+                    showToast(result.message, 'success');
+                } else {
+                    showToast(result.message, 'danger');
+                }
+            }
+        }
+
+        function openImportModal() {
+            document.getElementById('importFile').value = '';
+            document.getElementById('importPreview').style.display = 'none';
+            document.getElementById('importResult').style.display = 'none';
+            document.getElementById('confirmImportBtn').disabled = true;
+            importData = [];
+            importModal.show();
+        }
+
+        function handleStudentImportFile(input) {
+            var file = input.files[0];
+            if (!file) return;
+
+            var reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    var data = new Uint8Array(e.target.result);
+                    var workbook = XLSX.read(data, { type: 'array' });
+                    var sheetName = workbook.SheetNames[0];
+                    var worksheet = workbook.Sheets[sheetName];
+                    var jsonData = XLSX.utils.sheet_to_json(worksheet);
+                    
+                    if (jsonData.length === 0) {
+                        showImportResult('warning', '文件内容为空');
+                        return;
+                    }
+
+                    var validStudents = [];
+                    var errors = [];
+                    var existingPhones = new Set(libraryData.students.map(function(s) { return s.phone; }));
+                    var existingIds = new Set(libraryData.students.map(function(s) { return s.id; }));
+
+                    for (var i = 0; i < jsonData.length; i++) {
+                        var row = jsonData[i];
+                        var rowNum = i + 2;
+                        
+                        var studentId = String(row['学号'] || row['studentId'] || row['StudentId'] || row['ID'] || '').trim();
+                        var name = String(row['姓名'] || row['name'] || row['Name'] || '').trim();
+                        var gender = String(row['性别'] || row['gender'] || row['Gender'] || '').trim();
+                        var department = String(row['院系'] || row['department'] || row['Department'] || row['学院'] || '').trim();
+                        var major = String(row['专业'] || row['major'] || row['Major'] || '').trim();
+                        var grade = String(row['年级'] || row['grade'] || row['Grade'] || '').trim();
+                        var classNum = parseInt(row['班级'] || row['class'] || row['Class'] || row['classNum'] || 1);
+                        var phone = String(row['电话'] || row['phone'] || row['Phone'] || row['手机号'] || '').trim();
+
+                        if (!studentId) {
+                            errors.push('第' + rowNum + '行：学号不能为空');
+                            continue;
+                        }
+                        if (!name) {
+                            errors.push('第' + rowNum + '行：姓名不能为空');
+                            continue;
+                        }
+                        if (!gender || (gender !== '男' && gender !== '女')) {
+                            errors.push('第' + rowNum + '行：性别必须为男或女');
+                            continue;
+                        }
+                        if (!department) {
+                            errors.push('第' + rowNum + '行：院系不能为空');
+                            continue;
+                        }
+                        if (!major) {
+                            errors.push('第' + rowNum + '行：专业不能为空');
+                            continue;
+                        }
+                        if (!grade) {
+                            errors.push('第' + rowNum + '行：年级不能为空');
+                            continue;
+                        }
+                        if (isNaN(classNum) || classNum < 1 || classNum > 10) {
+                            errors.push('第' + rowNum + '行：班级必须为1-10的整数');
+                            continue;
+                        }
+                        if (!phone || phone.length < 11) {
+                            errors.push('第' + rowNum + '行：电话格式不正确');
+                            continue;
+                        }
+                        if (existingIds.has(studentId)) {
+                            var existingStudent = getStudentById(studentId);
+                            var isChanged = existingStudent.name !== name ||
+                                           existingStudent.gender !== gender ||
+                                           existingStudent.department !== department ||
+                                           existingStudent.major !== major ||
+                                           existingStudent.grade !== grade ||
+                                           existingStudent.classNum !== classNum ||
+                                           existingStudent.phone !== phone;
+                            
+                            if (isChanged) {
+                                validStudents.push({
+                                    id: studentId,
+                                    name: name,
+                                    gender: gender,
+                                    department: department,
+                                    major: major,
+                                    grade: grade,
+                                    classNum: classNum,
+                                    phone: phone,
+                                    password: existingStudent.password,
+                                    enrollYear: parseInt(grade) || 2023,
+                                    isUpdate: true
+                                });
+                            }
+                            continue;
+                        }
+
+                        validStudents.push({
+                            id: studentId,
+                            name: name,
+                            gender: gender,
+                            department: department,
+                            major: major,
+                            grade: grade,
+                            classNum: classNum,
+                            phone: phone,
+                            password: '123456',
+                            enrollYear: parseInt(grade) || 2023
+                        });
+                    }
+
+                    importData = validStudents;
+                    renderPreview(validStudents);
+                    showImportResult('success', '解析完成，共 ' + validStudents.length + ' 条有效数据' + (errors.length > 0 ? '，' + errors.length + ' 条数据无效' : ''));
+                    
+                    if (errors.length > 0) {
+                        var errorHtml = '<div class="alert alert-danger mt-2"><h6>❌ 错误详情：</h6><ul>';
+                        errors.slice(0, 10).forEach(function(e) {
+                            errorHtml += '<li>' + e + '</li>';
+                        });
+                        if (errors.length > 10) {
+                            errorHtml += '<li>... 还有 ' + (errors.length - 10) + ' 条错误</li>';
+                        }
+                        errorHtml += '</ul></div>';
+                        document.getElementById('importResult').innerHTML += errorHtml;
+                    }
+
+                    document.getElementById('confirmImportBtn').disabled = validStudents.length === 0;
+
+                } catch (err) {
+                    showImportResult('danger', '文件解析失败：' + err.message);
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        function renderPreview(data) {
+            var preview = document.getElementById('importPreview');
+            var table = document.getElementById('previewTable');
+            
+            if (data.length === 0) {
+                preview.style.display = 'none';
+                return;
+            }
+
+            var previewData = data.slice(0, 5);
+            var headers = ['学号', '姓名', '性别', '院系', '专业', '年级', '班级', '电话'];
+            
+            var html = '<thead><tr>';
+            headers.forEach(function(h) {
+                html += '<th>' + h + '</th>';
+            });
+            html += '</tr></thead><tbody>';
+            
+            previewData.forEach(function(item) {
+                html += '<tr>' +
+                    '<td>' + item.id + '</td>' +
+                    '<td>' + item.name + '</td>' +
+                    '<td>' + item.gender + '</td>' +
+                    '<td>' + item.department + '</td>' +
+                    '<td>' + item.major + '</td>' +
+                    '<td>' + item.grade + '</td>' +
+                    '<td>' + item.classNum + '班</td>' +
+                    '<td>' + item.phone + '</td>' +
+                    '</tr>';
+            });
+            html += '</tbody>';
+            
+            table.innerHTML = html;
+            preview.style.display = 'block';
+        }
+
+        function showImportResult(type, message) {
+            var result = document.getElementById('importResult');
+            var alertClass = type === 'success' ? 'alert-success' : (type === 'warning' ? 'alert-warning' : 'alert-danger');
+            result.innerHTML = '<div class="alert ' + alertClass + '">' + message + '</div>';
+            result.style.display = 'block';
+        }
+
+        function confirmStudentImport() {
+            if (importData.length === 0) return;
+
+            var addedCount = 0;
+            var updatedCount = 0;
+
+            for (var i = 0; i < importData.length; i++) {
+                var student = importData[i];
+                
+                if (student.isUpdate) {
+                    var index = libraryData.students.findIndex(function(s) { return s.id === student.id; });
+                    if (index !== -1) {
+                        libraryData.students[index] = {
+                            id: student.id,
+                            name: student.name,
+                            gender: student.gender,
+                            department: student.department,
+                            major: student.major,
+                            grade: student.grade,
+                            classNum: student.classNum,
+                            phone: student.phone,
+                            password: student.password,
+                            enrollYear: student.enrollYear
+                        };
+                        updatedCount++;
+                    }
+                } else {
+                    libraryData.students.push({
+                        id: student.id,
+                        name: student.name,
+                        gender: student.gender,
+                        department: student.department,
+                        major: student.major,
+                        grade: student.grade,
+                        classNum: student.classNum,
+                        phone: student.phone,
+                        password: student.password,
+                        enrollYear: student.enrollYear
+                    });
+                    addedCount++;
+                }
+            }
+
+            saveLibraryData();
+            
+            var message = '';
+            if (addedCount > 0 && updatedCount > 0) {
+                message = '成功新增 ' + addedCount + ' 名学生，更新 ' + updatedCount + ' 名学生';
+            } else if (addedCount > 0) {
+                message = '成功导入 ' + addedCount + ' 名学生';
+            } else {
+                message = '成功更新 ' + updatedCount + ' 名学生';
+            }
+            showToast(message, 'success');
+            importModal.hide();
+            renderStudents();
+        }
+
+        if (!isAdmin()) {
+            window.location.href = 'index.html';
+        } else {
+            var menu = document.getElementById('navbar-menu');
+            menu.innerHTML = '<li class="nav-item"><a class="nav-link" href="home.html">首页</a></li>' +
+                    '<li class="nav-item active"><a class="nav-link" href="student.html">学生管理</a></li>' +
+                    '<li class="nav-item"><a class="nav-link" href="book.html">图书管理</a></li>' +
+                    '<li class="nav-item"><a class="nav-link" href="borrow-list.html">借阅记录</a></li>' +
+                    '<li class="nav-item"><a class="nav-link" href="qr-code.html">二维码管理</a></li>' +
+                    '<li class="nav-item"><a class="nav-link" href="javascript:void(0)" onclick="logout()">退出登录</a></li>';
+            renderStudents();
+        }
+    </script>
+
+    <div class="modal fade" id="successModal" tabindex="-1" aria-labelledby="successModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-sm modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title" id="successModalLabel">✅ 删除成功</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body text-center">
+                    <p id="success-message" class="fs-5"></p>
+                </div>
+                <div class="modal-footer justify-content-center">
+                    <button type="button" class="btn btn-primary" data-bs-dismiss="modal">确定</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
